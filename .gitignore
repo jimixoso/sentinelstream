@@ -1,0 +1,12 @@
+.env
+*.log
+
+# Go
+*.exe
+*.test
+*.out
+
+# Node (future /web)
+node_modules/
+.next/
+dist/
