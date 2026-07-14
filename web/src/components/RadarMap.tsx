@@ -62,11 +62,16 @@ export function RadarMap({ points }: { points: RadarPoint[] }) {
       if (p.type === "SWIPE_FLAGGED") {
         const t = Math.min(age / PULSE_MS, 1);
         // ease-out expanding ripple, then a smaller steady dot underneath
-        return 25_000 * t + 6_000;
+        return 16 * t + 6;
       }
-      return 8_000;
+      return 5;
     },
-    radiusUnits: "meters",
+    // Pixel space, not meters: at the near-global INITIAL_VIEW_STATE zoom
+    // (1.6), a meter-sized radius (even thousands of meters) is sub-pixel
+    // and invisible. Pixel units keep dots a constant, visible screen size
+    // regardless of zoom - what a "radar" map actually wants.
+    radiusUnits: "pixels",
+    radiusMinPixels: 3,
     stroked: true,
     getLineColor: [255, 255, 255, 90],
     lineWidthMinPixels: 1,

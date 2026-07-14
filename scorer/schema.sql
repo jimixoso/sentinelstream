@@ -63,7 +63,14 @@ CREATE INDEX IF NOT EXISTS fraud_decisions_decision_idx ON fraud_decisions (deci
 
 -- Seed merchants: real cities for a plausible-looking map, but the
 -- "high-risk" merchant uses a synthetic country code (XX) rather than
--- naming a real nation as fraud-prone in demo data.
+-- naming a real nation as fraud-prone in demo data. Coordinates must stay
+-- mirrored with generator/cmd/generator/main.go's merchants list.
+--
+-- merch-highrisk-zone is deliberately not (0,0): "Null Island" sits
+-- exactly on a geohash cell boundary at every precision, so the
+-- generator's small per-swipe jitter flipped cells on nearly every visit
+-- and falsely tripped impossible_travel (confirmed empirically via the
+-- dashboard). (5,5) is safely mid-cell.
 INSERT INTO merchants (id, name, category, city, country, latitude, longitude, risk_level) VALUES
     ('merch-grocery-nyc',     'Union Sq Grocery',       'grocery',     'New York',    'US', 40.7359, -73.9911, 'normal'),
     ('merch-restaurant-nyc',  'Little Italy Trattoria',  'restaurant',  'New York',    'US', 40.7191, -73.9973, 'normal'),
@@ -72,5 +79,5 @@ INSERT INTO merchants (id, name, category, city, country, latitude, longitude, r
     ('merch-atm-lon',         'Highstreet ATM',          'atm',         'London',      'GB', 51.5074, -0.1278, 'normal'),
     ('merch-restaurant-tok',  'Shibuya Ramen House',     'restaurant',  'Tokyo',       'JP', 35.6595, 139.7005, 'normal'),
     ('merch-crypto-online',   'QuickCoin Exchange',      'crypto',      'Online',      'US', 37.7749, -122.4194, 'high'),
-    ('merch-highrisk-zone',   'Zenith Trading Post',     'electronics', 'Unknown',     'XX', 0.0, 0.0, 'high')
+    ('merch-highrisk-zone',   'Zenith Trading Post',     'electronics', 'Unknown',     'XX', 5.0, 5.0, 'high')
 ON CONFLICT (id) DO NOTHING;

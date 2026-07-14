@@ -39,7 +39,11 @@ var merchants = []merchant{
 	{id: "merch-atm-lon", lat: 51.5074, lng: -0.1278},
 	{id: "merch-restaurant-tok", lat: 35.6595, lng: 139.7005},
 	{id: "merch-crypto-online", lat: 37.7749, lng: -122.4194, rareWeight: true},
-	{id: "merch-highrisk-zone", lat: 0.0, lng: 0.0, rareWeight: true},
+	// Not (0,0): "Null Island" sits exactly on a geohash cell boundary at
+	// every precision, so any jitter at all flips the cell and falsely
+	// trips impossible_travel (confirmed empirically - see randomSwipe's
+	// jitter comment for the same class of bug). (5,5) is mid-cell.
+	{id: "merch-highrisk-zone", lat: 5.0, lng: 5.0, rareWeight: true},
 }
 
 // Sized so background traffic reads as calm/green rather than accidentally
@@ -60,11 +64,28 @@ type swipe struct {
 	Timestamp   int64   `json:"timestamp"`
 }
 
+// syntheticCard pairs a card_hash with a fixed home merchant. Cards don't
+// pick a fresh random merchant per swipe: with cardPoolSize small enough
+// relative to throughput that the same card gets redrawn often (by
+// design, for velocity_spike background-safety - see cardPoolSize's
+// comment), redrawing a random merchant every time made the same card
+// "teleport" between continents within the impossible_travel window on
+// nearly every repeat draw, flooding the feed with false-positive
+// impossible_travel instead of a calm background (confirmed visually via
+// the dashboard: review_rate was 74%, entirely impossible_travel). A
+// fixed home merchant per card is both more realistic (people mostly
+// shop near home) and leaves impossible_travel to fire only from a
+// deliberate POST /api/v1/sim/strike, matching the demo narrative.
+type syntheticCard struct {
+	hash string
+	home merchant
+}
+
 func main() {
 	ingestURL := envOr("INGEST_URL", "http://localhost:8081/api/v1/stream/ingest")
 	client := &http.Client{Timeout: 3 * time.Second}
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	cards := buildCardPool()
+	cards := buildCardPool(rng)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -92,17 +113,17 @@ func main() {
 	}
 }
 
-func buildCardPool() []string {
-	cards := make([]string, cardPoolSize)
+func buildCardPool(rng *rand.Rand) []syntheticCard {
+	cards := make([]syntheticCard, cardPoolSize)
 	for i := range cards {
 		sum := sha256.Sum256([]byte(fmt.Sprintf("synthetic-card-%d", i)))
-		cards[i] = hex.EncodeToString(sum[:])
+		cards[i] = syntheticCard{hash: hex.EncodeToString(sum[:]), home: pickMerchant(rng)}
 	}
 	return cards
 }
 
-func randomSwipe(rng *rand.Rand, cards []string, seq int) swipe {
-	m := pickMerchant(rng)
+func randomSwipe(rng *rand.Rand, cards []syntheticCard, seq int) swipe {
+	card := cards[rng.Intn(len(cards))]
 	amountCents := int64(500 + rng.Intn(14_500)) // $5-$150 typical
 	if rng.Intn(50) == 0 {
 		amountCents = int64(100_000 + rng.Intn(150_000)) // occasional large swipe
@@ -110,13 +131,21 @@ func randomSwipe(rng *rand.Rand, cards []string, seq int) swipe {
 
 	return swipe{
 		EventID:     fmt.Sprintf("gen-%d-%d", time.Now().UnixNano(), seq),
-		CardHash:    cards[rng.Intn(len(cards))],
-		MerchantID:  m.id,
+		CardHash:    card.hash,
+		MerchantID:  card.home.id,
 		AmountCents: amountCents,
-		GeoLat:      m.lat + (rng.Float64()-0.5)*0.01, // small jitter around the merchant
-		GeoLng:      m.lng + (rng.Float64()-0.5)*0.01,
-		Channel:     "card_present",
-		Timestamp:   time.Now().UnixMilli(),
+		// Jitter only needs to visually separate dots on the map, not be
+		// geographically realistic - it must stay well inside a geohash-4
+		// cell (tens of km) or it can flip a card's cell between swipes and
+		// falsely trip impossible_travel. 0.001 deg (~110m) does that even
+		// for a home merchant that happens to sit near a cell boundary
+		// (confirmed empirically: merch-atm-lon flips cells around a
+		// +/-0.0035 deg offset from its declared coordinate, well outside
+		// this range). See buildCardPool's comment for the fuller story.
+		GeoLat:    card.home.lat + (rng.Float64()-0.5)*0.001,
+		GeoLng:    card.home.lng + (rng.Float64()-0.5)*0.001,
+		Channel:   "card_present",
+		Timestamp: time.Now().UnixMilli(),
 	}
 }
 
