@@ -24,6 +24,20 @@ func (w *RedisStreamWriter) Len(ctx context.Context, stream string) (int64, erro
 	return w.Client.XLen(ctx, stream).Result()
 }
 
+// streamMaxLen bounds the stream's total length so it doesn't grow
+// forever - Redis Streams never drop entries on their own; XACK only
+// marks a consumer group's PEL, it doesn't remove the entry from the log
+// (found in production, 2026-07-14: XLEN kept climbing on pure historical
+// volume even with the scorer healthy and fully caught up, eventually
+// crossing the 15,000 backpressure threshold on its own). This must stay
+// well above BackpressureThreshold (15,000): if it didn't, every XADD
+// would auto-trim the stream back under the threshold and backpressure
+// would never fire even during a genuine consumer stall, defeating the
+// mechanism (prd_fraud_final.md §6). Approximate trimming ("~") is the
+// standard idiomatic Redis Streams pattern - it trims whole macro-nodes
+// instead of an exact count, which is far cheaper per XADD.
+const streamMaxLen = 100_000
+
 func (w *RedisStreamWriter) Add(ctx context.Context, stream string, swipe Swipe) error {
 	values := map[string]interface{}{
 		"event_id":     swipe.EventID,
@@ -37,6 +51,8 @@ func (w *RedisStreamWriter) Add(ctx context.Context, stream string, swipe Swipe)
 	}
 	err := w.Client.XAdd(ctx, &redis.XAddArgs{
 		Stream: stream,
+		MaxLen: streamMaxLen,
+		Approx: true,
 		Values: values,
 	}).Err()
 	if err != nil {

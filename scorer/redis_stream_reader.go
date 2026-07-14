@@ -83,9 +83,28 @@ func (r *RedisStreamReader) ReadGroup(ctx context.Context) ([]StreamMessage, err
 	return messages, nil
 }
 
+// Ack marks ids delivered-and-done, then trims the stream up to the
+// highest ID in the batch. Redis Streams never drop an entry on XACK -
+// that only clears a consumer group's PEL, not the underlying log - so
+// without trimming, XLEN measures lifetime volume ever written, not
+// unprocessed backlog. That's a real bug, not a hypothetical: found in
+// production (2026-07-14) climbing steadily toward the 15,000
+// backpressure threshold purely from historical accumulation, with the
+// scorer fully caught up the entire time. This project has exactly one
+// consumer group on this stream, so once ids are acked here, nothing
+// else needs those entries - trimming past them is safe. ids arrives in
+// stream order (ReadGroup preserves it, Consumer.Run appends without
+// reordering), so the last element is the batch's highest ID.
 func (r *RedisStreamReader) Ack(ctx context.Context, ids ...string) error {
 	if err := r.Client.XAck(ctx, r.Stream, r.Group, ids...).Err(); err != nil {
 		return fmt.Errorf("XACK %s/%s: %w", r.Group, r.Stream, err)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	maxID := ids[len(ids)-1]
+	if err := r.Client.XTrimMinIDApprox(ctx, r.Stream, maxID, 0).Err(); err != nil {
+		return fmt.Errorf("XTRIM MINID %s/%s: %w", r.Group, r.Stream, err)
 	}
 	return nil
 }
