@@ -5,7 +5,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 
 	"github.com/redis/go-redis/v9"
 	"sentinelstream/ingest"
@@ -17,7 +19,8 @@ const (
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	redisURL := os.Getenv("REDIS_URL")
 	if redisURL == "" {
@@ -54,6 +57,8 @@ func main() {
 		Writer: ingest.NewRedisStreamWriter(rdb),
 		Stream: streamName,
 	}
+
+	go ingest.StartSyntheticTraffic(ctx, ingest.NewRedisStreamWriter(rdb), streamName, threshold)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
