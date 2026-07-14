@@ -1,5 +1,7 @@
 # SentinelStream
 
+**[Live demo →](https://sentinelstream-5qls.onrender.com)** (hosted on Render's free tier — sleeps after 15 minutes idle, wakes on the next visit within ~30-60s)
+
 A real-time fraud monitoring pipeline that ingests synthetic card transactions through Redis Streams, scores them with explainable rule-based signals in Go, and broadcasts flagged anomalies to a live map dashboard.
 
 **The pitch:** a "BIN attack" — a script testing thousands of stolen or generated card numbers against a merchant in seconds — needs to be caught in the stream, not in tomorrow's batch report. SentinelStream watches transactions as they happen, scores each one against five explainable signals (never a black-box score), and pushes flagged activity to a live dashboard in real time.
