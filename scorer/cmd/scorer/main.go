@@ -72,6 +72,12 @@ func main() {
 	}
 
 	hub := scorer.NewHub()
+	// Unset locally (both services already run continuously in dev); set
+	// in production to ingest's own health endpoint so a visitor's
+	// WebSocket connection wakes ingest too - see Hub.IngestWakeURL.
+	if ingestURL := os.Getenv("INGEST_URL"); ingestURL != "" {
+		hub.IngestWakeURL = ingestURL + "/healthz"
+	}
 	consumer := &scorer.Consumer{
 		Reader:    reader,
 		Profiles:  scorer.NewInMemoryProfileStore(), // hackathon-cut: see prd_fraud_final.md §10.
