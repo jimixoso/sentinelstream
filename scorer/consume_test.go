@@ -51,6 +51,9 @@ func TestConsume_HighAmountFlagsForReview(t *testing.T) {
 	if len(result.Decision.Reasons) != 1 || result.Decision.Reasons[0] != "high_amount" {
 		t.Errorf("Reasons = %v, want [high_amount]", result.Decision.Reasons)
 	}
+	if len(result.Signals) != 1 || result.Signals[0].SignalType != "high_amount" || result.Signals[0].Severity != "medium" {
+		t.Errorf("Signals = %+v, want one high_amount/medium signal", result.Signals)
+	}
 }
 
 func TestConsume_DeadLetteredEventIsNotRecordedOrScored(t *testing.T) {

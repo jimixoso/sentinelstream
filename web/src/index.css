@@ -1,0 +1,353 @@
+/* Tokens from the dataviz skill's validated palette (dark band), applied as
+   a fixed dark "operations center" theme - deliberate for a live fraud
+   radar, not a light/dark toggle (this is a standalone app, not an
+   Artifact). Status colors (good/critical) are reserved and never reused
+   for anything else. */
+:root {
+  --page: #0d0d0d;
+  --surface-1: #1a1a19;
+  --surface-2: #232322;
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+  --border: rgba(255, 255, 255, 0.1);
+  --series-blue: #3987e5;
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-critical: #d03b3b;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* --- Stats bar --- */
+.stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 12px 20px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--status-critical);
+  box-shadow: 0 0 8px var(--status-critical);
+}
+
+.conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.conn-open .conn-dot {
+  background: var(--status-good);
+  box-shadow: 0 0 6px var(--status-good);
+}
+
+.conn-connecting .conn-dot {
+  background: var(--status-warning);
+}
+
+.conn-closed .conn-dot {
+  background: var(--status-critical);
+}
+
+.stat-tiles {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.stat-tile {
+  min-width: 90px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.stat-value-small {
+  font-size: 15px;
+  text-transform: capitalize;
+}
+
+.tone-warning {
+  color: var(--status-warning);
+}
+
+.tone-critical {
+  color: var(--status-critical);
+}
+
+.tone-muted {
+  color: var(--text-secondary);
+}
+
+/* --- Layout: map + side rail --- */
+.main-area {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  min-height: 0;
+}
+
+.map-area {
+  position: relative;
+  min-width: 0;
+}
+
+.map-legend {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1;
+  display: flex;
+  gap: 16px;
+  padding: 8px 12px;
+  background: rgba(26, 26, 25, 0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--text-secondary);
+  backdrop-filter: blur(4px);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-swatch.good {
+  background: var(--status-good);
+}
+
+.legend-swatch.critical {
+  background: var(--status-critical);
+}
+
+.side-rail {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-left: 1px solid var(--border);
+  background: var(--surface-1);
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-count {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.control-panel {
+  padding: 14px 16px 16px;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.control-panel .panel-header {
+  padding: 0 0 10px;
+  border-bottom: none;
+}
+
+.strike-button {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.strike-button:hover:not(:disabled) {
+  background: #2b2b29;
+}
+
+.strike-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.strike-critical {
+  border-color: color-mix(in srgb, var(--status-critical) 40%, var(--border));
+}
+
+.strike-warning {
+  border-color: color-mix(in srgb, var(--status-warning) 40%, var(--border));
+}
+
+.strike-result {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.alerts-feed {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.alerts-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.alert-row {
+  padding: 10px 10px;
+  border-radius: var(--radius);
+  margin-bottom: 6px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--status-warning);
+}
+
+.alert-row.decision-block {
+  border-left-color: var(--status-critical);
+}
+
+.alert-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.decision-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--page);
+  background: var(--status-warning);
+}
+
+.decision-badge.decision-block {
+  background: var(--status-critical);
+  color: var(--text-primary);
+}
+
+.alert-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.alert-merchant {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.alert-reasons {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.empty-state {
+  padding: 20px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.radar-tooltip {
+  font-size: 12px;
+  line-height: 1.4;
+}

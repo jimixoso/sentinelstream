@@ -20,6 +20,10 @@ type ConsumeResult struct {
 	// grace window (CheckWatermark) and was never scored or recorded.
 	DeadLettered bool
 	Decision     FraudDecision
+	// Signals is the full set of fired signals Decision was combined from
+	// - persistence layers need severity/details, not just the reason
+	// strings already folded into Decision.Reasons.
+	Signals []FraudSignal
 }
 
 // Consume runs swipe through the full scoring pipeline against store's
@@ -66,5 +70,5 @@ func Consume(ctx context.Context, store ProfileStore, swipe IngestedSwipe, merch
 		return ConsumeResult{}, err
 	}
 
-	return ConsumeResult{Decision: decision}, nil
+	return ConsumeResult{Decision: decision, Signals: signals}, nil
 }

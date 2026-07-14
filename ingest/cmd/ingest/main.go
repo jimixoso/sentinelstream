@@ -50,19 +50,41 @@ func main() {
 		BackpressureThreshold: threshold,
 	}
 
+	strikeHandler := &ingest.StrikeHandler{
+		Writer: ingest.NewRedisStreamWriter(rdb),
+		Stream: streamName,
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("ok")) //nolint:errcheck
 	})
 	mux.Handle("POST /api/v1/stream/ingest", handler)
+	mux.Handle("POST /api/v1/sim/strike", strikeHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8081"
 	}
 	log.Printf("SentinelStream ingest listening on :%s (stream=%s, backpressure_threshold=%d)", port, streamName, threshold)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	if err := http.ListenAndServe(":"+port, withCORS(mux)); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// withCORS allows the local React dev server (a different origin) to call
+// POST /api/v1/sim/strike directly from the browser's control panel.
+// Hackathon-cut: no real origin allowlist, matching the scorer service's
+// own withCORS.
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
