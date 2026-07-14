@@ -10,3 +10,6 @@
 node_modules/
 .next/
 dist/
+
+# Local planning docs - not part of the public repo
+prd_fraud_*.md

@@ -3,7 +3,7 @@
 This is Claude Code's entry point for the **SentinelStream fraud pipeline** project. The canonical spec lives in [AGENTS.md](./AGENTS.md), process rules in [HOWTOAI.md](./HOWTOAI.md), and boundaries in [GOVERNANCE.md](./GOVERNANCE.md) — read all three before writing code. Don't duplicate their content here.
 
 ## Source of truth
-- Product/technical spec: `prd_fraud_final.md`
+- Product/technical spec: `prd_fraud_final.md` — a local planning doc, gitignored and not part of the public repo, but still present in the working copy and still the spec to read before writing code.
 - Agent working agreement: `AGENTS.md`
 - Workflow loop: `HOWTOAI.md`
 - Rules and approval boundaries: `GOVERNANCE.md`
