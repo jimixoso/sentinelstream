@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -38,6 +39,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("parse REDIS_URL: %v", err)
 	}
+	// go-redis's default ReadTimeout sits close to the XREADGROUP BLOCK
+	// duration (NewRedisStreamReader's BlockMs=2000), so an ordinary
+	// blocking long-poll could spuriously read as a client-side timeout
+	// under load. A generous margin here reduces how often Consumer.Run's
+	// retry path even needs to fire (see consumer.go's Run comment for why
+	// a timeout there is now non-fatal regardless).
+	opt.ReadTimeout = 10 * time.Second
 	rdb := redis.NewClient(opt)
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		log.Fatalf("redis ping: %v", err)

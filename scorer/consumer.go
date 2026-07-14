@@ -3,7 +3,14 @@ package scorer
 import (
 	"context"
 	"fmt"
+	"time"
 )
+
+// defaultRetryBackoff is the pause after a transient ReadGroup error
+// (network blip, Redis I/O timeout on the blocking call) before retrying -
+// long enough not to hot-loop against a struggling Redis, short enough
+// that the radar comes back quickly.
+const defaultRetryBackoff = time.Second
 
 // StreamMessage is one parsed event pulled off the stream, paired with its
 // Redis Streams message ID for acknowledgment.
@@ -39,6 +46,16 @@ type Consumer struct {
 	Decisions DecisionStore
 	Config    ScoreConfig
 	Sink      ResultSink
+	// RetryBackoff overrides defaultRetryBackoff when set (tests use a
+	// short one for speed; production leaves it zero).
+	RetryBackoff time.Duration
+}
+
+func (c *Consumer) retryBackoff() time.Duration {
+	if c.RetryBackoff > 0 {
+		return c.RetryBackoff
+	}
+	return defaultRetryBackoff
 }
 
 // ProcessOne runs a single message through the full pipeline: merchant
@@ -74,8 +91,13 @@ func (c *Consumer) ProcessOne(ctx context.Context, msg StreamMessage) error {
 
 // Run pulls batches from Reader until ctx is done, processing and
 // acknowledging each message. A single message's processing error is
-// logged-and-continued via errFn rather than aborting the whole consumer -
-// one malformed/unresolvable event must not stall the stream.
+// logged-and-continued via onErr rather than aborting the whole consumer -
+// one malformed/unresolvable event must not stall the stream. Likewise a
+// ReadGroup error that isn't context cancellation (a transient network
+// blip or Redis I/O timeout on the blocking call) is logged and retried
+// after a backoff, never fatal - confirmed in production (2026-07-14) that
+// treating it as fatal takes the whole radar down over a benign timeout.
+// Only ctx cancellation (a deliberate shutdown) stops the loop.
 func (c *Consumer) Run(ctx context.Context, onErr func(msg StreamMessage, err error)) error {
 	for {
 		if ctx.Err() != nil {
@@ -86,7 +108,15 @@ func (c *Consumer) Run(ctx context.Context, onErr func(msg StreamMessage, err er
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			return fmt.Errorf("read group: %w", err)
+			if onErr != nil {
+				onErr(StreamMessage{}, fmt.Errorf("read group: %w", err))
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(c.retryBackoff()):
+			}
+			continue
 		}
 
 		ackIDs := make([]string, 0, len(messages))
